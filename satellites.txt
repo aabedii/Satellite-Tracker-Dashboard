@@ -1,0 +1,16 @@
+# Satellite list for dynamic pass calculation
+# Format: display_name,norad_id
+aqua,27424
+aws,60543
+fengyun-3d,43010
+fengyun-3e,49008
+gcom-w1,38337
+hops,54023
+metop-b,38771
+metop-c,43689
+noaa20,43013
+noaa21,54234
+oceansat-3,54361
+saral,39086
+snpp,37849
+MetOp-SG-A1,64447

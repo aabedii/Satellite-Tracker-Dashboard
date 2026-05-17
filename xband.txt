@@ -1,0 +1,9 @@
+# X-band satellites. Names or NORAD IDs are accepted, one per line.
+noaa20
+noaa21
+snpp
+aqua
+fengyun-3d
+fengyun-3e
+gcom-w1
+MetOp-SG-A1

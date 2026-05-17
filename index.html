@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Satellite Pass Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/satellite.js@5.0.0/dist/satellite.min.js"></script>
+  <style>
+    :root {
+      --bg: #071018;
+      --panel: rgba(12, 25, 36, 0.92);
+      --panel2: rgba(18, 38, 55, 0.92);
+      --line: rgba(120, 210, 255, 0.28);
+      --text: #eaf7ff;
+      --muted: #89a6b8;
+      --xband: #ffcc66;
+      --lband: #69d2ff;
+      --danger: #ff6767;
+      --ok: #61f2a2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(47, 141, 255, 0.22), transparent 36rem),
+        radial-gradient(circle at bottom right, rgba(255, 204, 102, 0.13), transparent 34rem),
+        var(--bg);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1rem 1.25rem 0.6rem;
+      border-bottom: 1px solid var(--line);
+      background: rgba(5, 12, 18, 0.75);
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      backdrop-filter: blur(10px);
+    }
+    h1 { margin: 0; font-size: clamp(1.2rem, 2.4vw, 2rem); letter-spacing: 0.04em; }
+    .subtitle { margin-top: 0.25rem; color: var(--muted); font-size: 0.9rem; }
+    .clock { text-align: right; font-variant-numeric: tabular-nums; }
+    .clock .utc { font-size: clamp(1.2rem, 2.2vw, 1.9rem); font-weight: 800; }
+    .clock .local { color: var(--muted); font-size: 0.9rem; }
+    main {
+      padding: 1rem;
+      display: grid;
+      grid-template-columns: minmax(340px, 0.85fr) minmax(420px, 1.15fr);
+      gap: 1rem;
+    }
+    @media (max-width: 950px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: linear-gradient(180deg, var(--panel), rgba(8, 18, 27, 0.94));
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.26);
+      overflow: hidden;
+    }
+    .card h2 { margin: 0; padding: 0.85rem 1rem; font-size: 1rem; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--line); color: #bceaff; }
+    .hero { padding: 1rem; }
+    .status {
+      display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.7rem; border-radius: 999px;
+      background: rgba(105, 210, 255, 0.11); border: 1px solid rgba(105,210,255,0.35); color: #c9f2ff; font-weight: 700; font-size: 0.85rem;
+    }
+    .status.x { background: rgba(255,204,102,0.13); border-color: rgba(255,204,102,0.45); color: #ffe1a0; }
+    .status.live { background: rgba(97,242,162,0.12); border-color: rgba(97,242,162,0.45); color: #bafbd6; }
+    .bigSat { font-size: clamp(2rem, 5vw, 4.6rem); line-height: 1; font-weight: 900; margin: 0.8rem 0 0.4rem; text-transform: uppercase; letter-spacing: -0.05em; }
+    .countdown { font-size: clamp(1.7rem, 3.6vw, 3.7rem); font-weight: 900; font-variant-numeric: tabular-nums; color: #ffffff; }
+    .grid4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.65rem; margin-top: 1rem; }
+    .metric { background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem; }
+    .metric .label { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    .metric .value { margin-top: 0.25rem; font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .controls { display: flex; flex-wrap: wrap; gap: 0.55rem; padding: 0.85rem 1rem; border-top: 1px solid var(--line); }
+    button, select, input { background: #0e2233; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0.5rem 0.7rem; }
+    button { cursor: pointer; font-weight: 750; }
+    button:hover { border-color: #69d2ff; }
+    .skyWrap { display: grid; place-items: center; padding: 0.75rem; }
+    #sky { width: min(46vw, 520px); height: min(46vw, 520px); max-width: 520px; max-height: 520px; min-width: 320px; min-height: 320px; }
+    .note { color: var(--muted); font-size: 0.82rem; padding: 0 1rem 1rem; line-height: 1.4; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.55rem 0.7rem; border-bottom: 1px solid rgba(120,210,255,0.13); text-align: left; font-size: 0.9rem; }
+    th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; position: sticky; top: 0; background: rgba(9, 20, 30, 0.96); }
+    tr.active { background: rgba(97,242,162,0.08); }
+    tr.selected { outline: 2px solid rgba(255,255,255,0.42); background: rgba(105,210,255,0.12); }
+    tr[data-pass-idx] { cursor: pointer; }
+    tr[data-pass-idx]:hover { background: rgba(105,210,255,0.10); }
+    tr.xband { color: #ffe5aa; }
+    .tableScroll { max-height: 44vh; overflow: auto; }
+    .pill { display: inline-block; padding: 0.17rem 0.42rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; border: 1px solid var(--line); color: #c9f2ff; }
+    .pill.x { border-color: rgba(255,204,102,0.5); color: #ffd77c; }
+    .warn { color: var(--danger); }
+    .small { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Satellite Tracker</h1>
+    <div class="subtitle">SpectrumX UW-Madison Workshop · ERB observer</div>
+  </div>
+  <div class="clock">
+    <div class="utc" id="utcClock">--:--:-- UTC</div>
+    <div class="local" id="localClock">--</div>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>Current / Next Pass</h2>
+    <div class="hero">
+      <div id="modePill" class="status">LOADING</div>
+      <div class="bigSat" id="mainSat">--</div>
+      <div class="countdown" id="countdown">--:--:--</div>
+      <div class="grid4">
+        <div class="metric"><div class="label">AOS</div><div class="value" id="aos">--</div></div>
+        <div class="metric"><div class="label">LOS</div><div class="value" id="los">--</div></div>
+        <div class="metric"><div class="label">Max Elevation</div><div class="value" id="maxel">--</div></div>
+        <div class="metric"><div class="label">Now Az / El</div><div class="value" id="azel">--</div></div>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="reloadBtn">Recompute</button>
+      <button id="refreshTleBtn">Fetch fresh TLEs</button>
+      <select id="lookahead"><option value="24">24 h</option><option value="48" selected>48 h</option><option value="72">72 h</option></select>
+      <input id="minEl" type="number" value="0" min="0" max="30" step="1" title="Minimum elevation" />
+    </div>
+    <div class="note" id="dataNote">Loading files...</div>
+    <div class="note" id="calcNote"></div>
+  </section>
+
+  <section class="card">
+    <h2>Sky Track</h2>
+    <div class="skyWrap"><canvas id="sky" width="760" height="760"></canvas></div>
+    <div class="note"></div>
+  </section>
+
+  <section class="card" style="grid-column: 1 / -1;">
+    <h2>Upcoming Passes</h2>
+    <div class="tableScroll"><table>
+      <thead><tr><th>Status</th><th>Sat</th><th>Band</th><th>AOS UTC</th><th>LOS UTC</th><th>Duration</th><th>Max El</th></tr></thead>
+      <tbody id="passRows"><tr><td colspan="7" class="small">Computing...</td></tr></tbody>
+    </table></div>
+  </section>
+</main>
+<script>
+const OBSERVER = { name: 'ERB / UW–Madison', latDeg: 43.0727, lonDeg: -89.4116, heightKm: 0.27 };
+const FILES = { sats: 'satellites.txt', xband: 'xband.txt', tle: 'tle.txt' };
+let satellites = [];
+let xbandSet = new Set();
+let tleByKey = new Map();
+let passes = [];
+let selectedPass = null;
+let userSelectedPassKey = null;
+let satrecs = new Map();
+let usingFetchedTle = false;
+
+const $ = id => document.getElementById(id);
+const deg2rad = d => d * Math.PI / 180;
+const rad2deg = r => r * 180 / Math.PI;
+const pad = n => String(Math.floor(Math.abs(n))).padStart(2, '0');
+const clean = s => String(s || '').trim().toLowerCase();
+function fmtTime(d) { return d ? d.toISOString().slice(11,19) : '--'; }
+function fmtDateTime(d) { return d ? d.toISOString().replace('T',' ').slice(0,19) : '--'; }
+function fmtDur(ms) { const s = Math.max(0, Math.round(ms/1000)); return `${pad(s/3600)}:${pad((s%3600)/60)}:${pad(s%60)}`; }
+function passKey(p) { return `${clean(p.sat.name)}|${p.aos.getTime()}|${p.los.getTime()}`; }
+function chooseDefaultPass(now) {
+  return passes.find(p => p.aos <= now && now <= p.los && p.band === 'X-band') ||
+         passes.find(p => p.aos <= now && now <= p.los) ||
+         passes.find(p => p.los > now) || passes[0] || null;
+}
+function bandOf(sat) { return (xbandSet.has(clean(sat.name)) || xbandSet.has(String(sat.norad))) ? 'X-band' : 'L/other'; }
+
+async function loadText(url) {
+  const res = await fetch(url + '?v=' + Date.now(), { cache: 'no-store' });
+  if (!res.ok) throw new Error(`Could not load ${url}`);
+  return await res.text();
+}
+function parseSatelliteList(text) {
+  return text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(line => {
+    const parts = line.split(/[ ,\t]+/).filter(Boolean);
+    if (parts.length >= 2 && /^\d+$/.test(parts[parts.length-1])) return { name: parts.slice(0,-1).join('-').toLowerCase(), norad: parts[parts.length-1] };
+    return { name: parts[0].toLowerCase(), norad: null };
+  });
+}
+function parseXband(text) {
+  return new Set(text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(clean));
+}
+function parseTle(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  const out = new Map();
+  for (let i=0; i<lines.length-2; i++) {
+    if (lines[i+1].startsWith('1 ') && lines[i+2].startsWith('2 ')) {
+      const name = lines[i].toLowerCase();
+      const l1 = lines[i+1], l2 = lines[i+2];
+      const norad = l1.slice(2,7).trim();
+      out.set(clean(name), { name, norad, line1: l1, line2: l2 });
+      out.set(String(norad), { name, norad, line1: l1, line2: l2 });
+      i += 2;
+    }
+  }
+  return out;
+}
+
+function tleEpochDate(line1) {
+  // TLE epoch is YYDDD.DDDDDDDD in columns 19-32.
+  const yy = Number(line1.slice(18,20));
+  const day = Number(line1.slice(20,32));
+  const year = yy < 57 ? 2000 + yy : 1900 + yy;
+  const jan1 = Date.UTC(year, 0, 1, 0, 0, 0);
+  return new Date(jan1 + (day - 1) * 86400 * 1000);
+}
+function tleEpochForSat(sat) {
+  const tle = getTleForSat(sat);
+  if (!tle) return null;
+  try { return tleEpochDate(tle.line1); } catch(e) { return null; }
+}
+function refineThresholdCrossing(sat, t0, t1, minEl) {
+  // Binary search for the time elevation crosses minEl between t0 and t1.
+  let a = new Date(t0), b = new Date(t1);
+  const ea0 = azElAt(sat, a);
+  if (!ea0) return new Date(t1);
+  const rising = ea0.el < minEl;
+  for (let i=0; i<18; i++) {
+    const m = new Date((a.getTime() + b.getTime()) / 2);
+    const em = azElAt(sat, m);
+    if (!em) break;
+    if (rising) {
+      if (em.el >= minEl) b = m; else a = m;
+    } else {
+      if (em.el >= minEl) a = m; else b = m;
+    }
+  }
+  return rising ? b : a;
+}
+function computeMaxForPass(sat, aos, los) {
+  let maxEl = -999, maxTime = aos;
+  const samples = 240;
+  for (let i=0; i<=samples; i++) {
+    const t = new Date(aos.getTime() + (los - aos) * i / samples);
+    const ae = azElAt(sat, t);
+    if (ae && ae.el > maxEl) { maxEl = ae.el; maxTime = t; }
+  }
+  return { maxEl, maxTime };
+}
+
+function getTleForSat(sat) {
+  return tleByKey.get(clean(sat.name)) || (sat.norad ? tleByKey.get(String(sat.norad)) : null);
+}
+function ensureSatrecs() {
+  satrecs.clear();
+  for (const sat of satellites) {
+    const tle = getTleForSat(sat);
+    if (!tle) continue;
+    try { satrecs.set(clean(sat.name), satellite.twoline2satrec(tle.line1, tle.line2)); }
+    catch(e) { console.warn('Bad TLE', sat, e); }
+  }
+}
+function azElAt(sat, date) {
+  const rec = satrecs.get(clean(sat.name));
+  if (!rec) return null;
+  const gmst = satellite.gstime(date);
+  const pv = satellite.propagate(rec, date);
+  if (!pv || !pv.position) return null;
+  const obs = { longitude: deg2rad(OBSERVER.lonDeg), latitude: deg2rad(OBSERVER.latDeg), height: OBSERVER.heightKm };
+  const ecf = satellite.eciToEcf(pv.position, gmst);
+  const look = satellite.ecfToLookAngles(obs, ecf);
+  return { az: (rad2deg(look.azimuth)+360)%360, el: rad2deg(look.elevation), rangeKm: look.rangeSat };
+}
+function findPassesForSat(sat, now, hours, minEl) {
+  // Search from well before now so an already-active pass has a true AOS.
+  // Use TLE-derived elevation only; there is no pass file and no stored MaxEl.
+  const stepMs = 15 * 1000;
+  const start = new Date(now.getTime() - 120*60*1000);
+  const end = new Date(now.getTime() + hours*3600*1000);
+  const results = [];
+  let prevT = start, prevAe = azElAt(sat, start);
+  if (!prevAe) return results;
+  let inPass = prevAe.el >= minEl;
+  let aos = inPass ? new Date(start) : null;
+  for (let t = new Date(start.getTime() + stepMs); t <= end; t = new Date(t.getTime() + stepMs)) {
+    const ae = azElAt(sat, t);
+    if (!ae) continue;
+    const prevAbove = prevAe.el >= minEl;
+    const above = ae.el >= minEl;
+    if (!prevAbove && above && !inPass) {
+      aos = refineThresholdCrossing(sat, prevT, t, minEl);
+      inPass = true;
+    }
+    if (prevAbove && !above && inPass) {
+      const los = refineThresholdCrossing(sat, prevT, t, minEl);
+      if (los > now && (los - aos) > 60*1000) {
+        const m = computeMaxForPass(sat, aos, los);
+        results.push({ sat, band: bandOf(sat), aos, los, maxEl: m.maxEl, maxTime: m.maxTime });
+      }
+      inPass = false;
+      aos = null;
+    }
+    prevT = new Date(t);
+    prevAe = ae;
+  }
+  return results;
+}
+function recompute() {
+  const now = new Date();
+  const hours = Number($('lookahead').value || 48);
+  const minEl = Number($('minEl').value || 0);
+  passes = [];
+  for (const sat of satellites) passes.push(...findPassesForSat(sat, now, hours, minEl));
+  passes.sort((a,b) => a.aos - b.aos);
+  const stillSelected = userSelectedPassKey ? passes.find(p => passKey(p) === userSelectedPassKey) : null;
+  selectedPass = stillSelected || chooseDefaultPass(now);
+  if (!stillSelected) userSelectedPassKey = null;
+  renderAll();
+}
+function trackForPass(pass, n=180) {
+  if (!pass) return [];
+  const pts = [];
+  const start = pass.aos.getTime(), end = pass.los.getTime();
+  for (let i=0; i<n; i++) {
+    const d = new Date(start + (end-start) * i/(n-1));
+    const ae = azElAt(pass.sat, d);
+    if (ae && ae.el >= -1) pts.push({ ...ae, time: d });
+  }
+  return pts;
+}
+function drawSky() {
+  const c = $('sky'), ctx = c.getContext('2d');
+  const W = c.width, H = c.height, cx = W/2, cy = H/2, R = Math.min(W,H)*0.43;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#06111a'; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(120,210,255,0.20)'; ctx.lineWidth = 2;
+  for (const el of [0,30,60]) {
+    const r = R * (90-el)/90;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = 'rgba(190,234,255,0.62)'; ctx.font = '18px ui-sans-serif'; ctx.fillText(`${el}°`, cx+8, cy-r+22);
+  }
+  ctx.strokeStyle = 'rgba(120,210,255,0.42)';
+  for (const az of [0,45,90,135,180,225,270,315]) {
+    const a = deg2rad(az); const x = cx + R*Math.sin(a), y = cy - R*Math.cos(a);
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y); ctx.stroke();
+  }
+  ctx.fillStyle = '#c8efff'; ctx.font = 'bold 22px ui-sans-serif'; ctx.textAlign='center';
+  ctx.fillText('N', cx, cy-R-18); ctx.fillText('S', cx, cy+R+34); ctx.fillText('E', cx+R+26, cy+8); ctx.fillText('W', cx-R-26, cy+8);
+  ctx.fillStyle = 'rgba(137,166,184,0.9)'; ctx.font = '16px ui-sans-serif'; ctx.fillText('Zenith', cx, cy-10);
+  const pass = selectedPass;
+  const pts = trackForPass(pass);
+  function xy(p) { const r = R*(90-Math.max(0, Math.min(90,p.el)))/90; const a = deg2rad(p.az); return [cx + r*Math.sin(a), cy - r*Math.cos(a)]; }
+  if (pts.length > 1) {
+    ctx.lineWidth = 7; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle = pass.band === 'X-band' ? '#ffcc66' : '#69d2ff';
+    ctx.beginPath();
+    pts.forEach((p,i) => { const [x,y]=xy(p); if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+    ctx.stroke();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
+    const first = pts[0], last = pts[pts.length-1], max = pts.reduce((a,b)=>b.el>a.el?b:a, pts[0]);
+    for (const [label,p,color] of [['AOS',first,'#61f2a2'],['MAX',max,'#ffffff'],['LOS',last,'#ff6767']]) {
+      const [x,y]=xy(p); ctx.fillStyle=color; ctx.beginPath(); ctx.arc(x,y,8,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#eaf7ff'; ctx.font='bold 16px ui-sans-serif'; ctx.fillText(label,x,y-14);
+    }
+    const now = new Date();
+    if (pass.aos <= now && now <= pass.los) {
+      const ae = azElAt(pass.sat, now); if (ae && ae.el >= 0) { const [x,y]=xy(ae); ctx.fillStyle='#ff4dff'; ctx.beginPath(); ctx.arc(x,y,11,0,Math.PI*2); ctx.fill(); }
+    }
+  } else {
+    ctx.fillStyle = '#89a6b8'; ctx.font='20px ui-sans-serif'; ctx.fillText('No visible TLE-derived track selected', cx, cy+40);
+  }
+  ctx.textAlign='left';
+}
+function renderHero() {
+  const now = new Date();
+  if (!selectedPass) {
+    $('modePill').className='status'; $('modePill').textContent='NO PASS FOUND'; $('mainSat').textContent='--'; $('countdown').textContent='--:--:--';
+    ['aos','los','maxel','azel'].forEach(id=>$(id).textContent='--'); return;
+  }
+  const live = selectedPass.aos <= now && now <= selectedPass.los;
+  $('modePill').className = 'status ' + (selectedPass.band==='X-band'?'x ':'') + (live?'live':'');
+  $('modePill').textContent = live ? 'IN PASS' : (userSelectedPassKey ? 'SELECTED PASS' : 'NEXT PASS');
+  $('mainSat').textContent = selectedPass.sat.name;
+  $('countdown').textContent = live ? `ENDS IN ${fmtDur(selectedPass.los-now)}` : `AOS IN ${fmtDur(selectedPass.aos-now)}`;
+  $('aos').textContent = fmtTime(selectedPass.aos); $('los').textContent = fmtTime(selectedPass.los); $('maxel').textContent = `${selectedPass.maxEl.toFixed(1)}°`;
+  const ae = azElAt(selectedPass.sat, now); $('azel').textContent = ae && ae.el >= 0 ? `${ae.az.toFixed(0)}° / ${ae.el.toFixed(1)}°` : '--';
+  const ep = tleEpochForSat(selectedPass.sat);
+  $('calcNote').innerHTML = `Observer: ${OBSERVER.latDeg.toFixed(4)}°, ${OBSERVER.lonDeg.toFixed(4)}°, ${Math.round(OBSERVER.heightKm*1000)} m · Min elevation: ${$('minEl').value}° · NORAD: ${selectedPass.sat.norad || 'unknown'} · TLE epoch: ${ep ? fmtDateTime(ep) + ' UTC' : 'unknown'}`;
+}
+function renderTable() {
+  const now = new Date(); const rows = passes.slice(0,80).map((p, idx) => {
+    const live = p.aos <= now && now <= p.los;
+    const x = p.band === 'X-band';
+    const selected = selectedPass && passKey(p) === passKey(selectedPass);
+    const status = selected ? '<span class="pill">SELECTED</span>' : (live ? '<span class="pill">LIVE</span>' : '');
+    return `<tr data-pass-idx="${idx}" class="${live?'active ':''}${x?'xband ':''}${selected?'selected':''}" title="Click to show this pass in the status panel and sky plot"><td>${status}</td><td>${p.sat.name}</td><td><span class="pill ${x?'x':''}">${p.band}</span></td><td>${fmtDateTime(p.aos)}</td><td>${fmtDateTime(p.los)}</td><td>${fmtDur(p.los-p.aos)}</td><td>${p.maxEl.toFixed(1)}°</td></tr>`;
+  }).join('');
+  $('passRows').innerHTML = rows || '<tr><td colspan="7" class="small">No passes found in lookahead window.</td></tr>';
+}
+function renderClocks() { const now = new Date(); $('utcClock').textContent = now.toISOString().slice(11,19) + ' UTC'; $('localClock').textContent = now.toLocaleString(); }
+function renderAll() { renderClocks(); renderHero(); renderTable(); drawSky(); }
+async function loadAll() {
+  try {
+    const [satsText, xText, tleText] = await Promise.all([loadText(FILES.sats), loadText(FILES.xband), loadText(FILES.tle)]);
+    satellites = parseSatelliteList(satsText); xbandSet = parseXband(xText); tleByKey = parseTle(tleText); ensureSatrecs();
+    const missing = satellites.filter(s => !getTleForSat(s)).map(s=>s.name);
+    $('dataNote').innerHTML = `${satellites.length} satellites loaded · ${[...new Set([...xbandSet])].length} X-band entries · ${tleByKey.size/2|0} TLEs loaded${missing.length?` · <span class="warn">missing TLE: ${missing.join(', ')}</span>`:''}`;
+    $('calcNote').innerHTML = `Observer: ${OBSERVER.latDeg.toFixed(4)}°, ${OBSERVER.lonDeg.toFixed(4)}°, ${Math.round(OBSERVER.heightKm*1000)} m · Min elevation: ${$('minEl').value}° · Passes are computed only from TLE/SGP4. Selected TLE epoch is shown below when a pass is selected.`;
+    recompute();
+  } catch (e) { $('dataNote').innerHTML = `<span class="warn">${e.message}</span>`; console.error(e); }
+}
+async function fetchFreshTles() {
+  $('dataNote').textContent = 'Fetching fresh TLEs from CelesTrak...';
+  const chunks = [];
+  for (const sat of satellites) {
+    if (!sat.norad) continue;
+    const url = `https://celestrak.org/NORAD/elements/gp.php?CATNR=${encodeURIComponent(sat.norad)}&FORMAT=TLE`;
+    try {
+      const txt = await (await fetch(url)).text();
+      if (txt.includes('\n1 ') && txt.includes('\n2 ')) chunks.push(txt.trim());
+    } catch(e) { console.warn('TLE fetch failed', sat, e); }
+  }
+  if (!chunks.length) { $('dataNote').innerHTML = '<span class="warn">Could not fetch TLEs. Keep using local tle.txt.</span>'; return; }
+  const newText = '# Fetched from CelesTrak by dashboard. Save this as tle.txt if desired.\n' + chunks.join('\n');
+  tleByKey = parseTle(newText); ensureSatrecs(); usingFetchedTle = true;
+  const blob = new Blob([newText], {type:'text/plain'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'tle.txt'; a.textContent='download';
+  $('dataNote').innerHTML = `Using freshly fetched TLEs in browser. Also downloading a replacement tle.txt. `;
+  document.body.appendChild(a); a.click(); a.remove();
+  recompute();
+}
+$('reloadBtn').onclick = () => { userSelectedPassKey = null; recompute(); };
+$('refreshTleBtn').onclick = fetchFreshTles; $('lookahead').onchange = () => { userSelectedPassKey = null; recompute(); }; $('minEl').onchange = () => { userSelectedPassKey = null; recompute(); };
+$('passRows').addEventListener('click', ev => {
+  const tr = ev.target.closest('tr[data-pass-idx]');
+  if (!tr) return;
+  const idx = Number(tr.dataset.passIdx);
+  if (!Number.isFinite(idx) || !passes[idx]) return;
+  selectedPass = passes[idx];
+  userSelectedPassKey = passKey(selectedPass);
+  renderAll();
+});
+setInterval(() => {
+  const now = new Date();
+  if (passes.length) {
+    const selectedStillExists = userSelectedPassKey ? passes.find(p => passKey(p) === userSelectedPassKey) : null;
+    if (selectedStillExists) selectedPass = selectedStillExists;
+    else { selectedPass = chooseDefaultPass(now); userSelectedPassKey = null; }
+    renderAll();
+  } else renderClocks();
+}, 1000);
+loadAll();
+</script>
+</body>
+</html>
